@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Stage Patch</title>
+  
+  <script src="./playables-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #090f1d; }
+    #game { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+    #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; padding: 24px;
+      font: 600 16px system-ui, sans-serif; text-align: center; color: #f9edda; background: #090f1d; }
+    #loading[hidden] { display: none; }
+    progress { width: min(65vw, 260px); margin: 0 auto; height: 8px; accent-color: #65e0ff; }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="-1" aria-label="Stage Patch. Swap cable ends to match the letters."></canvas>
+  <div id="loading" role="status" aria-live="polite"><strong style="font-size:clamp(24px,6vw,38px);letter-spacing:-.04em;color:#65e0ff">Stage Patch</strong><span style="font-weight:400">Swap cable ends to match the letters.</span><span style="font-size:13px;margin-top:10px" id="message">Loading…</span><progress id="meter" max="1" value="0"></progress></div>
+  <script>
+    (function () {
+      "use strict";
+      var canvas = document.getElementById("game");
+      var loading = document.getElementById("loading");
+      var meter = document.getElementById("meter");
+      var message = document.getElementById("message");
+      var acceptingInput = true;
+      var ready = false;
+      function updateInput() {
+        var active = acceptingInput && ready;
+        canvas.style.pointerEvents = active ? "auto" : "none";
+        canvas.tabIndex = active ? 0 : -1;
+        if (!active && document.activeElement === canvas) canvas.blur();
+      }
+      updateInput();
+      window.playablesUnityBridge = makePlayablesUnityBridge({
+        sdk: typeof ytgame !== "undefined" ? ytgame : window.ytgame,
+        afterPaint: function (fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); },
+        setInputEnabled: function (value) { acceptingInput = value; updateInput(); },
+        showGame: function () { ready = true; loading.hidden = true; updateInput(); }
+      });
+      function fail() {
+        if (!document.getElementById("retry")) {
+          var retry = document.createElement("button"); retry.id = "retry"; retry.textContent = "Try again";
+          retry.style.cssText = "padding:14px;border:0;border-radius:12px;font:inherit;background:#65e0ff;color:#101622";
+          retry.onclick = function () { location.reload(); }; loading.appendChild(retry);
+        }
+        loading.hidden = false;
+        ready = false;
+        updateInput();
+        meter.hidden = true;
+        message.textContent = "The puzzle could not load. Please try again.";
+      }
+      var base = "./Build/";
+      var loader = document.createElement("script");
+      loader.src = base + "Web-v2-art.loader.js";
+      loader.onerror = fail;
+      loader.onload = function () {
+        createUnityInstance(canvas, {
+          dataUrl: base + "Web-v2-art.data",
+          frameworkUrl: base + "Web-v2-art.framework.js",
+          codeUrl: base + "Web-v2-art.wasm",
+          streamingAssetsUrl: "./StreamingAssets",
+          companyName: "DefaultCompany",
+          productName: "07-Go-Roi-Hau-Truong",
+          productVersion: "1.0",
+          matchWebGLToCanvasSize: true
+        }, function (ratio) { meter.value = ratio; }).then(function (instance) {
+          window.playablesUnityBridge.attach(instance);
+        }).catch(fail);
+      };
+      document.head.appendChild(loader);
+    }());
+  </script>
+</body>
+</html>
